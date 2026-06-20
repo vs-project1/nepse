@@ -1,0 +1,15 @@
+# NEPSE Data Collector - runtime + dev dependencies
+# Pinned to versions verified in the working environment (2026-06-19).
+
+# --- Runtime ---
+fastapi==0.114.0
+uvicorn==0.24.0
+numpy==2.2.6
+
+# --- Testing / dev ---
+pytest==9.1.0
+httpx==0.28.1          # required by fastapi.testclient.TestClient
+
+# --- Legacy (only used by backend/cache.py, which is unused dead code) ---
+# Uncomment if you revive the pre-v2.0 async cache layer:
+# aiosqlite>=0.19.0

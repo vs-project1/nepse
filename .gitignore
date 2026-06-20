@@ -1,0 +1,45 @@
+# --- Secrets / environment ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+
+# --- Testing / coverage ---
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+
+# --- Local data / caches ---
+cache.db
+*.db
+*.sqlite
+*.sqlite3
+
+# --- Logs ---
+logs/
+
+# --- Installed agent skills / tooling (regenerable from skills-lock.json) ---
+.agents/
+.claude/
+
+# --- Editor / OS ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
