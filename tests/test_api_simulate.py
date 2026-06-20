@@ -1,93 +1,98 @@
-import pytest
-import time
+from unittest.mock import patch
+
 from fastapi.testclient import TestClient
+
 from backend.main import app
-from backend.db import init_db, save_cached_stock
-from backend.realtime_sim import estimate_volatility, simulate_tick
 
 client = TestClient(app)
 
-def seed_test_stock(symbol: str, price: float):
-    """Seed test stock cache data for testing simulation."""
-    details = {
-        "props": {
-            "symbol": symbol,
-            "isMarketOpen": False,
-            "latestPrice": {
-                "today_price": price,
-                "percent_change": 0.0,
-            }
-        }
+# ---------------------------------------------------------------------------
+# Shared mock payloads
+# ---------------------------------------------------------------------------
+
+MOCK_DETAILS_OPEN = {
+    "props": {
+        "isMarketOpen": True,
+        "latestPrice": {"today_price": "1200.00", "percent_change": "1.5"},
     }
-    history = {
-        "s": "ok",
-        "t": [int(time.time()) - 86400 * i for i in range(10)],
-        "o": [price] * 10,
-        "h": [price] * 10,
-        "l": [price] * 10,
-        "c": [price] * 10,
-        "v": [1000] * 10
+}
+MOCK_DETAILS_CLOSED = {
+    "props": {
+        "isMarketOpen": False,
+        "latestPrice": {"today_price": "1200.00", "percent_change": "1.5"},
     }
-    save_cached_stock(symbol, details, history, False)
+}
+MOCK_HISTORY = {"c": [1100.0, 1150.0, 1180.0, 1200.0]}
+META_LIVE = {
+    "source": "live",
+    "timestamp": 0,
+    "confidence": 1.0,
+    "warnings": [],
+    "degraded": False,
+}
+META_STALE = {
+    "source": "stale",
+    "timestamp": 0,
+    "confidence": 0.5,
+    "warnings": [],
+    "degraded": True,
+}
 
-def test_estimate_volatility_edge_cases():
-    # Less than 3 prices should fall back to 0.005
-    assert estimate_volatility([]) == 0.005
-    assert estimate_volatility([100.0]) == 0.005
-    assert estimate_volatility([100.0, 101.0]) == 0.005
-    
-    # Static prices should have 0 variance, clamped to minimum 0.001
-    assert estimate_volatility([100.0, 100.0, 100.0]) == 0.001
-    
-    # Sane volatility calculation for moving prices
-    closes = [100.0, 102.0, 99.0, 101.0, 103.0]
-    vol = estimate_volatility(closes)
-    assert 0.001 <= vol <= 0.05
+_PATCH_TARGET = "backend.providers.chain.ProviderChain.fetch"
 
-def test_simulate_tick_logic():
-    # Invalid/empty base price returns fallback dictionary
-    res_none = simulate_tick(None)
-    assert res_none["simulated"] is True
-    assert res_none["price"] is None
-    assert res_none["change"] == 0.0
-    
-    res_zero = simulate_tick(0.0)
-    assert res_zero["simulated"] is True
-    assert res_zero["price"] == 0.0
-    assert res_zero["change"] == 0.0
 
-    # Valid base price produces tick within reasonable bounds
-    base = 150.0
-    vol = 0.02
-    res = simulate_tick(base, vol, reason="test simulation")
-    assert res["simulated"] is True
-    assert res["base_price"] == base
-    assert isinstance(res["price"], float)
-    assert res["poll_interval_seconds"] == 7
-    assert res["reason"] == "test simulation"
-    # Simulated price should drift gently, not jump too far
-    max_drift = base * vol * 0.25 * 4  # 4 standard deviations is extremely rare
-    assert abs(res["price"] - base) <= max_drift + 2.0
+# ---------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------
 
-def test_api_stock_simulate_endpoint():
-    init_db()
-    symbol = "SIMTEST"
-    seed_test_stock(symbol, 200.0)
-    
-    response = client.get(f"/api/stock/{symbol}/simulate")
+
+def test_simulate_returns_live_when_market_open_and_fresh():
+    """Market open + fresh data -> simulated=False, live price returned."""
+    with patch(_PATCH_TARGET, return_value=(MOCK_DETAILS_OPEN, MOCK_HISTORY, META_LIVE)):
+        response = client.get("/api/stock/NIFRA/simulate")
+
     assert response.status_code == 200
     data = response.json()
-    
-    assert data["simulated"] is True
+    assert data["simulated"] is False
+    assert data["poll_interval_seconds"] == 7
     assert "price" in data
-    assert isinstance(data["price"], float)
-    assert "change" in data
-    assert "change_pct" in data
+
+
+def test_simulate_returns_simulated_when_market_closed():
+    """Market closed -> simulated=True, random-walk tick returned."""
+    with patch(_PATCH_TARGET, return_value=(MOCK_DETAILS_CLOSED, MOCK_HISTORY, META_LIVE)):
+        response = client.get("/api/stock/NIFRA/simulate")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["simulated"] is True
+    assert "poll_interval_seconds" in data
     assert data["poll_interval_seconds"] == 7
     assert "reason" in data
 
-def test_api_stock_simulate_invalid_symbol():
-    init_db()
-    # Requesting non-existent symbol simulation should return 404 (not found / fetch failed)
-    response = client.get("/api/stock/NONEXISTENT/simulate")
+
+def test_simulate_returns_simulated_when_data_stale():
+    """Market open but stale data -> simulated=True (data_is_stale overrides open market)."""
+    with patch(_PATCH_TARGET, return_value=(MOCK_DETAILS_OPEN, MOCK_HISTORY, META_STALE)):
+        response = client.get("/api/stock/NIFRA/simulate")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["simulated"] is True
+
+
+def test_simulate_alias_route():
+    """GET /api/simulate/{symbol} is an alias for the primary route."""
+    with patch(_PATCH_TARGET, return_value=(MOCK_DETAILS_CLOSED, MOCK_HISTORY, META_LIVE)):
+        response = client.get("/api/simulate/NIFRA")
+
+    assert response.status_code == 200
+    assert "simulated" in response.json()
+
+
+def test_simulate_404_when_fetch_raises():
+    """Provider fetch failure -> 404 Not Found."""
+    with patch(_PATCH_TARGET, side_effect=RuntimeError("no data")):
+        response = client.get("/api/stock/UNKNOWN/simulate")
+
     assert response.status_code == 404

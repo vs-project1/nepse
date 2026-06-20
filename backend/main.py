@@ -12,6 +12,8 @@ from backend.data_normalization import normalize_quote, normalize_history, denor
 from backend.data_quality import get_validator
 from backend.ux_guidance import get_guidance_engine
 from backend.realtime_sim import simulate_tick, estimate_volatility
+from backend.logging_config import configure_logging
+configure_logging()
 
 
 # Initialize cache system on startup
@@ -239,6 +241,7 @@ def get_stock_history(symbol: str, range: str = "2y"):
 
     return result
 
+@app.get("/api/simulate/{symbol}")
 @app.get("/api/stock/{symbol}/simulate")
 def simulate_stock_tick(symbol: str):
     """
@@ -248,8 +251,6 @@ def simulate_stock_tick(symbol: str):
     fresh; otherwise nudges the last known close with a small random-walk tick
     so the UI feels live. This is a UX aid, not a market feed.
     """
-    from backend.realtime_sim import estimate_volatility, simulate_tick
-
     symbol = symbol.upper().strip()
     try:
         details, history, meta = get_provider_chain().fetch(symbol)
@@ -448,39 +449,6 @@ def get_system_status():
         },
     }
 
-
-@app.get("/api/simulate/{symbol}")
-@app.get("/api/stock/{symbol}/simulate")
-def simulate_stock_tick(symbol: str):
-    """
-    Produce a single simulated price tick around the last known price.
-    """
-    symbol = symbol.upper().strip()
-    try:
-        # Fetch details + history (hits cache or live providers)
-        raw_data, history_data, meta = get_provider_chain().fetch(symbol)
-        
-        # Get the base price (last known LTP)
-        props = raw_data.get("props", {})
-        latest_price = props.get("latestPrice", {})
-        ltp = safe_float(latest_price.get("today_price"))
-        if not ltp:
-            # Fallback to last close in history if present
-            closes = history_data.get("c", [])
-            if closes:
-                ltp = safe_float(closes[-1])
-        
-        if not ltp:
-            raise ValueError(f"No price data found for {symbol} to simulate")
-            
-        # Estimate volatility from history closes
-        closes = [safe_float(c) for c in history_data.get("c", []) if c]
-        vol = estimate_volatility(closes)
-        
-        # Run simulation tick
-        return simulate_tick(ltp, vol, reason="market idle")
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.get("/api/cache/clear")

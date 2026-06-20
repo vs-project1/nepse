@@ -5,6 +5,7 @@ let growthChartInstance = null;
 let stratEquityChartInstance = null;
 let activeSymbol = "NIFRA";
 let refreshInterval = null;
+let simInterval = null;
 let strategyStockLoaded = false; // Tracks whether signals have been loaded for strategy view
 
 // Base API URL for local filesystem loading support
@@ -102,6 +103,26 @@ async function initApp() {
     
     // Initialize strategies console
     initStrategies();
+
+    // Simulation toggle
+    const simToggle = document.getElementById("sim-toggle");
+    const savedSimMode = localStorage.getItem("simMode") === "true";
+    simToggle.checked = savedSimMode;
+    if (savedSimMode) {
+        clearInterval(refreshInterval);
+        startSimPolling();
+    }
+    simToggle.addEventListener("change", () => {
+        const on = simToggle.checked;
+        localStorage.setItem("simMode", on);
+        if (on) {
+            clearInterval(refreshInterval);
+            startSimPolling();
+        } else {
+            stopSimPolling();
+            startRealTimePolling();
+        }
+    });
 }
 
 // Live clock update
@@ -269,6 +290,30 @@ function startRealTimePolling() {
             loadStockData(activeSymbol, false);
         }
     }, 10000); // 10 seconds interval
+}
+
+function startSimPolling() {
+    if (simInterval) clearInterval(simInterval);
+    simInterval = setInterval(() => {
+        if (!activeSymbol) return;
+        fetch(`/api/stock/${activeSymbol}/simulate`)
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById("stock-price").textContent = formatNumber(data.price, true);
+                const badge = document.getElementById("stock-change");
+                const pct = data.change_pct || 0;
+                badge.innerHTML = `${pct >= 0 ? '<i class="fa-solid fa-caret-up"></i>' : '<i class="fa-solid fa-caret-down"></i>'} ${Math.abs(pct).toFixed(2)}%`;
+                badge.className = `change-badge ${pct >= 0 ? "up" : "down"}`;
+            })
+            .catch(() => {});
+    }, 7000);
+}
+
+function stopSimPolling() {
+    if (simInterval) {
+        clearInterval(simInterval);
+        simInterval = null;
+    }
 }
 
 function updateStatusText(text) {
