@@ -262,8 +262,12 @@ async function loadStockData(symbol, showLoading = false) {
         
         // Only update UI if user hasn't switched symbols while fetching
         if (activeSymbol === symbol) {
-            saveToLRU(symbol, data); // Save/refresh cache
-            updateUI(data);
+            // Only cache and render if we got real price data — don't overwrite
+            // good cached data with a zero-price stale response.
+            if (data.price) {
+                saveToLRU(symbol, data);
+                updateUI(data);
+            }
             updateStatusText(`Last Sync: ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`);
         }
         
@@ -334,7 +338,7 @@ function updateUI(data) {
     document.getElementById("stock-price").textContent = formatNumber(data.price, true);
     
     const changeBadge = document.getElementById("stock-change");
-    const changePct = data.change_pct;
+    const changePct = data.change_pct ?? 0;
     changeBadge.innerHTML = `${changePct >= 0 ? '<i class="fa-solid fa-caret-up"></i>' : '<i class="fa-solid fa-caret-down"></i>'} ${Math.abs(changePct).toFixed(2)}%`;
     
     if (changePct >= 0) {
@@ -1073,11 +1077,6 @@ function initStrategies() {
             } else {
                 hideStrategyEmptyState();
                 updateHowToStep(3);
-                // Auto-run backtest for the currently active symbol
-                const stratSelect = document.getElementById("strat-backtest-select");
-                if (stratSelect) {
-                    runStrategyBacktest(activeSymbol, stratSelect.value);
-                }
             }
         });
     }
@@ -1115,6 +1114,15 @@ function initStrategies() {
             }
         });
     }
+}
+
+function applySignalClass(cardId, signal) {
+    const card = document.getElementById(cardId);
+    if (!card) return;
+    card.classList.remove("signal-card--buy", "signal-card--sell", "signal-card--neutral");
+    if (signal === "BUY") card.classList.add("signal-card--buy");
+    else if (signal === "SELL") card.classList.add("signal-card--sell");
+    else card.classList.add("signal-card--neutral");
 }
 
 async function loadStrategySignals(symbol) {
@@ -1170,30 +1178,39 @@ async function loadStrategySignals(symbol) {
         }
         if (tmsConfTd) tmsConfTd.textContent = `${tms.confidence.toFixed(1)}%`;
         if (tmsReasonTd) tmsReasonTd.textContent = tms.reason;
-        
+        const tmsFill = document.getElementById("tms-conf-bar");
+        if (tmsFill) tmsFill.style.width = (parseFloat(tms.confidence) || 0) + "%";
+        applySignalClass("row-strat-tms", tms.signal);
+
         // MRS Row
         const mrsSigTd = document.getElementById("td-mrs-signal");
         const mrsConfTd = document.getElementById("td-mrs-conf");
         const mrsReasonTd = document.getElementById("td-mrs-reason");
-        
+
         if (mrsSigTd) {
             mrsSigTd.textContent = mrs.signal;
             mrsSigTd.className = mrs.signal === "BUY" ? "text-up" : (mrs.signal === "SELL" ? "text-down" : "text-muted");
         }
         if (mrsConfTd) mrsConfTd.textContent = `${mrs.confidence.toFixed(1)}%`;
         if (mrsReasonTd) mrsReasonTd.textContent = mrs.reason;
-        
+        const mrsFill = document.getElementById("mrs-conf-bar");
+        if (mrsFill) mrsFill.style.width = (parseFloat(mrs.confidence) || 0) + "%";
+        applySignalClass("row-strat-mrs", mrs.signal);
+
         // SAS Row
         const sasSigTd = document.getElementById("td-sas-signal");
         const sasConfTd = document.getElementById("td-sas-conf");
         const sasReasonTd = document.getElementById("td-sas-reason");
-        
+
         if (sasSigTd) {
             sasSigTd.textContent = sas.signal;
             sasSigTd.className = sas.signal.includes("BUY") ? "text-up" : (sas.signal.includes("SELL") ? "text-down" : "text-muted");
         }
         if (sasConfTd) sasConfTd.textContent = `${sas.confidence.toFixed(1)}%`;
         if (sasReasonTd) sasReasonTd.textContent = sas.reason;
+        const sasFill = document.getElementById("sas-conf-bar");
+        if (sasFill) sasFill.style.width = (parseFloat(sas.confidence) || 0) + "%";
+        applySignalClass("row-strat-sas", sas.signal.includes("BUY") ? "BUY" : (sas.signal.includes("SELL") ? "SELL" : sas.signal));
         
     } catch (e) {
         console.error("Failed to load strategy consensus signals:", e);
@@ -1246,7 +1263,7 @@ async function runStrategyBacktest(symbol, strategy) {
         if (sharpeEl) sharpeEl.textContent = bt.sharpe.toFixed(2);
         if (drawdownEl) drawdownEl.textContent = `${bt.max_drawdown.toFixed(1)}%`;
         if (winrateEl) winrateEl.textContent = `${bt.win_rate.toFixed(1)}%`;
-        if (tradesEl) tradesEl.textContent = `Trades: ${bt.trade_count}`;
+        if (tradesEl) tradesEl.textContent = bt.trade_count;
         if (subtitleEl) {
             subtitleEl.textContent = `Asset: ${symbol} | Strategy: ${strategy} | Slippage & 0.4% costs applied`;
         }

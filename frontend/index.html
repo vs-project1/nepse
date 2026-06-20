@@ -639,56 +639,44 @@
 
             <!-- Quantitative Strategy Dashboard View -->
             <div id="strategies-view" class="hidden">
-                <header class="dashboard-header">
-                    <div class="header-left">
-                        <h1>Strategy Engine Desk</h1>
-                        <div class="ticker-details">
-                            <span class="sector-badge">Consensus Model & Unified Backtester</span>
-                        </div>
+                <!-- Slim page header -->
+                <div class="strat-page-header">
+                    <div>
+                        <h1 class="strat-page-title"><i class="fa-solid fa-chart-mixed"></i> Strategy Engine</h1>
+                        <span class="strat-page-sub">Multi-model consensus &amp; unified backtester</span>
                     </div>
-                </header>
-
-                <!-- ===== HOW TO USE BAR ===== -->
-                <div class="how-to-bar" id="how-to-bar">
-                    <span class="how-to-label"><i class="fa-solid fa-compass"></i> Guide</span>
-                    <div class="how-to-steps">
-                        <div class="how-to-step" id="how-step-1">
-                            <span class="step-num">1</span>
-                            <div class="step-label"><strong>Select Stock</strong><small>Search or quick-pick</small></div>
-                        </div>
-                        <i class="fa-solid fa-angle-right how-step-arrow"></i>
-                        <div class="how-to-step" id="how-step-2">
-                            <span class="step-num">2</span>
-                            <div class="step-label"><strong>View Signals</strong><small>Auto-loaded on select</small></div>
-                        </div>
-                        <i class="fa-solid fa-angle-right how-step-arrow"></i>
-                        <div class="how-to-step" id="how-step-3">
-                            <span class="step-num">3</span>
-                            <div class="step-label"><strong>Pick Strategy</strong><small>TMS / MRS / SAS</small></div>
-                        </div>
-                        <i class="fa-solid fa-angle-right how-step-arrow"></i>
-                        <div class="how-to-step" id="how-step-4">
-                            <span class="step-num">4</span>
-                            <div class="step-label"><strong>Run Backtest</strong><small>Click Run Historical</small></div>
-                        </div>
-                        <i class="fa-solid fa-angle-right how-step-arrow"></i>
-                        <div class="how-to-step" id="how-step-5">
-                            <span class="step-num">5</span>
-                            <div class="step-label"><strong>Analyze</strong><small>Review metrics &amp; curve</small></div>
-                        </div>
+                    <!-- data quality banner inline (keep existing IDs) -->
+                    <div id="data-quality-banner" class="dq-banner-inline hidden">
+                        <i class="fa-solid fa-triangle-exclamation" style="color:#f43f5e;"></i>
+                        <span id="dq-message" style="font-size:12px; color:var(--text-secondary);">Backtest results may be unreliable.</span>
+                        <button onclick="hideDataQualityBanner()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                 </div>
 
-                <!-- ===== EMPTY STATE ===== -->
-                <div id="strategy-empty-state" class="hidden" style="background: rgba(255,255,255,0.01); border: 1px solid var(--border-color); border-radius: 20px; padding: 48px 32px; text-align: center; margin-bottom: 24px;">
-                    <i class="fa-solid fa-chart-column" style="font-size: 52px; color: var(--text-muted); margin-bottom: 18px; display: block; opacity: 0.5;"></i>
-                    <h3 style="font-size: 22px; font-weight: 700; margin-bottom: 10px; color: var(--text-primary);">No Stock Selected</h3>
-                    <p style="color: var(--text-secondary); margin-bottom: 28px; max-width: 460px; margin-left: auto; margin-right: auto; line-height: 1.6;">
-                        Please choose a stock from the search bar to run strategy analysis or backtesting.
-                    </p>
-                    <div style="background: rgba(245,158,11,0.05); border: 1px solid rgba(245,158,11,0.2); border-radius: 14px; padding: 18px 20px; max-width: 500px; margin: 0 auto; text-align: left;">
-                        <div style="font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 12px;"><i class="fa-solid fa-lightbulb"></i> &nbsp;Start with these liquid stocks:</div>
-                        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                <!-- How-to bar (keep IDs, hide by default via CSS — JS will show it at step 1) -->
+                <div class="how-to-bar how-to-bar--slim hidden" id="how-to-bar">
+                    <span class="how-to-label"><i class="fa-solid fa-compass"></i> Guide</span>
+                    <div class="how-to-steps">
+                        <div class="how-to-step" id="how-step-1"><span class="step-num">1</span><div class="step-label"><strong>Select Stock</strong><small>Search or quick-pick</small></div></div>
+                        <i class="fa-solid fa-angle-right how-step-arrow"></i>
+                        <div class="how-to-step" id="how-step-2"><span class="step-num">2</span><div class="step-label"><strong>View Signals</strong><small>Auto-loaded on select</small></div></div>
+                        <i class="fa-solid fa-angle-right how-step-arrow"></i>
+                        <div class="how-to-step" id="how-step-3"><span class="step-num">3</span><div class="step-label"><strong>Pick Strategy</strong><small>TMS / MRS / SAS</small></div></div>
+                        <i class="fa-solid fa-angle-right how-step-arrow"></i>
+                        <div class="how-to-step" id="how-step-4"><span class="step-num">4</span><div class="step-label"><strong>Run Backtest</strong><small>Click Run Historical</small></div></div>
+                        <i class="fa-solid fa-angle-right how-step-arrow"></i>
+                        <div class="how-to-step" id="how-step-5"><span class="step-num">5</span><div class="step-label"><strong>Analyze</strong><small>Review metrics &amp; curve</small></div></div>
+                    </div>
+                </div>
+
+                <!-- Empty state (keep existing IDs and content) -->
+                <div id="strategy-empty-state" class="hidden" style="background:rgba(255,255,255,0.01);border:1px solid var(--border-color);border-radius:20px;padding:48px 32px;text-align:center;margin-bottom:24px;">
+                    <i class="fa-solid fa-chart-column" style="font-size:52px;color:var(--text-muted);margin-bottom:18px;display:block;opacity:0.5;"></i>
+                    <h3 style="font-size:22px;font-weight:700;margin-bottom:10px;color:var(--text-primary);">No Stock Selected</h3>
+                    <p style="color:var(--text-secondary);margin-bottom:28px;max-width:460px;margin-left:auto;margin-right:auto;line-height:1.6;">Choose a stock from the search bar to run strategy analysis or backtesting.</p>
+                    <div style="background:rgba(245,158,11,0.05);border:1px solid rgba(245,158,11,0.2);border-radius:14px;padding:18px 20px;max-width:500px;margin:0 auto;text-align:left;">
+                        <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:12px;"><i class="fa-solid fa-lightbulb"></i> &nbsp;Start with these liquid stocks:</div>
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;">
                             <button class="stock-chip-btn" onclick="loadStockFromChip('NABIL')">NABIL</button>
                             <button class="stock-chip-btn" onclick="loadStockFromChip('NICA')">NICA</button>
                             <button class="stock-chip-btn" onclick="loadStockFromChip('GBIME')">GBIME</button>
@@ -699,227 +687,159 @@
                     </div>
                 </div>
 
-                <!-- ===== DATA QUALITY BANNER ===== -->
-                <div id="data-quality-banner" style="background: rgba(244,63,94,0.06); border: 1px solid rgba(244,63,94,0.22); border-radius: 12px; padding: 12px 16px; margin-bottom: 18px; align-items: center; gap: 14px;">
-                    <i class="fa-solid fa-triangle-exclamation" style="color: #f43f5e; font-size: 16px; flex-shrink: 0;"></i>
-                    <div style="flex-grow: 1;">
-                        <strong style="font-size: 12px; color: #f43f5e; display: block; margin-bottom: 2px;">Data Quality Notice</strong>
-                        <span id="dq-message" style="font-size: 12px; color: var(--text-secondary);">Backtest results may be unreliable.</span>
+                <!-- ═══════════════════════════════════════════════
+                     SIGNAL STRIP — 3 equal columns, one per strategy
+                     ═══════════════════════════════════════════════ -->
+                <div class="signal-strip">
+
+                    <!-- TMS -->
+                    <div class="signal-card strat-row" id="row-strat-tms" data-strat="TMS">
+                        <div class="signal-card__header">
+                            <span class="signal-card__name">Trend Momentum</span>
+                            <span class="signal-card__code">TMS</span>
+                        </div>
+                        <div class="signal-card__signal" id="td-tms-signal">--</div>
+                        <div class="signal-card__conf-row">
+                            <span class="signal-card__conf-label">Confidence</span>
+                            <div class="signal-card__conf-bar"><div class="signal-card__conf-fill" id="tms-conf-bar" style="width:0%"></div></div>
+                            <span class="signal-card__conf-pct" id="td-tms-conf">--</span>
+                        </div>
+                        <div class="signal-card__reason" id="td-tms-reason">SMA alignment &amp; RSI conditions.</div>
                     </div>
-                    <button onclick="hideDataQualityBanner()" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 15px; flex-shrink: 0;"><i class="fa-solid fa-xmark"></i></button>
+
+                    <!-- MRS -->
+                    <div class="signal-card strat-row" id="row-strat-mrs" data-strat="MRS">
+                        <div class="signal-card__header">
+                            <span class="signal-card__name">Mean Reversion</span>
+                            <span class="signal-card__code">MRS</span>
+                        </div>
+                        <div class="signal-card__signal" id="td-mrs-signal">--</div>
+                        <div class="signal-card__conf-row">
+                            <span class="signal-card__conf-label">Confidence</span>
+                            <div class="signal-card__conf-bar"><div class="signal-card__conf-fill" id="mrs-conf-bar" style="width:0%"></div></div>
+                            <span class="signal-card__conf-pct" id="td-mrs-conf">--</span>
+                        </div>
+                        <div class="signal-card__reason" id="td-mrs-reason">BB &amp; price Z-score bounds.</div>
+                    </div>
+
+                    <!-- SAS -->
+                    <div class="signal-card strat-row" id="row-strat-sas" data-strat="SAS">
+                        <div class="signal-card__header">
+                            <span class="signal-card__name">Statistical Arb</span>
+                            <span class="signal-card__code">SAS</span>
+                        </div>
+                        <div class="signal-card__signal" id="td-sas-signal">--</div>
+                        <div class="signal-card__conf-row">
+                            <span class="signal-card__conf-label">Confidence</span>
+                            <div class="signal-card__conf-bar"><div class="signal-card__conf-fill" id="sas-conf-bar" style="width:0%"></div></div>
+                            <span class="signal-card__conf-pct" id="td-sas-conf">--</span>
+                        </div>
+                        <div class="signal-card__reason" id="td-sas-reason">Cross-asset sector cointegration.</div>
+                    </div>
+
                 </div>
 
-                <!-- Top Row: Engine Consensus & Comparison Table -->
-                <div class="analytics-row" style="margin-bottom: 24px; gap: 20px;">
-                    <!-- Consensus Consensus Card -->
-                    <div class="card glass flex-1" style="min-width: 320px; display: flex; flex-direction: column; justify-content: space-between;">
-                        <div>
-                            <h2 style="font-size: 20px; font-weight: 700; margin-bottom: 12px;"><i class="fa-solid fa-square-poll-vertical"></i> Consensus Decision</h2>
-                            <div class="overall-signal-box" style="margin-top: 10px; padding: 20px; background: rgba(255,255,255,0.01);">
-                                <span>OVERALL CONSENSUS</span>
-                                <div class="rating-badge" id="strat-consensus-rating" style="margin-top: 8px; margin-bottom: 8px;">NEUTRAL</div>
-                                <div style="display: flex; justify-content: space-around; width: 100%; margin-top: 8px; font-family: var(--font-mono); font-size: 13px;">
-                                    <span>Agreement: <strong id="strat-agreement-val">0.00</strong></span>
-                                    <span>Score: <strong id="strat-score-val">0.00</strong></span>
+                <!-- ═══════════════════════════════════════════════
+                     COMMAND ROW — left: consensus+controls | right: KPIs+chart
+                     ═══════════════════════════════════════════════ -->
+                <div class="strat-command-row">
+
+                    <!-- LEFT: Consensus hero + strategy picker -->
+                    <div class="strat-command-left card glass">
+
+                        <div class="consensus-hero">
+                            <div class="consensus-hero__label">CONSENSUS</div>
+                            <div class="rating-badge" id="strat-consensus-rating">NEUTRAL</div>
+                            <div class="consensus-hero__stats">
+                                <div class="ch-stat">
+                                    <span class="ch-stat-label">Agreement</span>
+                                    <strong id="strat-agreement-val">--</strong>
+                                </div>
+                                <div class="ch-stat-divider"></div>
+                                <div class="ch-stat">
+                                    <span class="ch-stat-label">Score</span>
+                                    <strong id="strat-score-val">--</strong>
                                 </div>
                             </div>
+                            <div class="info-footnote" style="margin-top:12px;">
+                                <i class="fa-solid fa-circle-info info-icon"></i>
+                                <span id="strat-consensus-reason">Select a symbol to run the consensus engine.</span>
+                            </div>
                         </div>
-                        <div class="info-footnote" style="margin-top: 16px;">
-                            <i class="fa-solid fa-circle-info info-icon"></i>
-                            <span id="strat-consensus-reason">Select a symbol to run the multi-strategy consensus engine.</span>
+
+                        <div class="strat-controls">
+                            <label style="font-size:11px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.06em;">Active Strategy</label>
+                            <select id="strat-backtest-select" class="strat-select">
+                                <option value="TMS" style="background:#090d16;">Trend Momentum (TMS)</option>
+                                <option value="MRS" style="background:#090d16;">Mean Reversion (MRS)</option>
+                                <option value="SAS" style="background:#090d16;">Statistical Arbitrage (SAS)</option>
+                            </select>
+                            <button id="run-strat-backtest-btn" class="btn strat-run-btn">
+                                <i class="fa-solid fa-play"></i> Run Historical Backtest
+                            </button>
                         </div>
+
                     </div>
 
-                    <!-- Comparison Grid Table -->
-                    <div class="card glass flex-2" style="min-width: 480px;">
-                        <h2 style="font-size: 20px; font-weight: 700; margin-bottom: 16px;"><i class="fa-solid fa-list-check"></i> Strategy Comparison Grid</h2>
-                        <div class="scanner-results-container" style="overflow-y: auto;">
-                            <table class="pairs-table" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 14px;">
-                                <thead>
-                                    <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-weight: 700; font-family: var(--font-mono);">
-                                        <th style="padding: 10px 5px;">Strategy</th>
-                                        <th style="padding: 10px 5px;">Signal</th>
-                                        <th style="padding: 10px 5px;">Confidence</th>
-                                        <th style="padding: 10px 5px;">Logic / Justification</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr id="row-strat-tms" class="strat-row" data-strat="TMS" style="cursor: pointer;">
-                                        <td style="padding: 12px 5px; font-weight: 700;">Trend Momentum (TMS)</td>
-                                        <td style="padding: 12px 5px; font-family: var(--font-mono);" id="td-tms-signal">--</td>
-                                        <td style="padding: 12px 5px; font-family: var(--font-mono);" id="td-tms-conf">--</td>
-                                        <td style="padding: 12px 5px; font-size: 12px; color: var(--text-secondary);" id="td-tms-reason">SMA alignment & RSI conditions.</td>
-                                    </tr>
-                                    <tr id="row-strat-mrs" class="strat-row" data-strat="MRS" style="cursor: pointer;">
-                                        <td style="padding: 12px 5px; font-weight: 700;">Mean Reversion (MRS)</td>
-                                        <td style="padding: 12px 5px; font-family: var(--font-mono);" id="td-mrs-signal">--</td>
-                                        <td style="padding: 12px 5px; font-family: var(--font-mono);" id="td-mrs-conf">--</td>
-                                        <td style="padding: 12px 5px; font-size: 12px; color: var(--text-secondary);" id="td-mrs-reason">BB & price Z-score bounds.</td>
-                                    </tr>
-                                    <tr id="row-strat-sas" class="strat-row" data-strat="SAS" style="cursor: pointer;">
-                                        <td style="padding: 12px 5px; font-weight: 700;">Statistical Arbitrage (SAS)</td>
-                                        <td style="padding: 12px 5px; font-family: var(--font-mono);" id="td-sas-signal">--</td>
-                                        <td style="padding: 12px 5px; font-family: var(--font-mono);" id="td-sas-conf">--</td>
-                                        <td style="padding: 12px 5px; font-size: 12px; color: var(--text-secondary);" id="td-sas-reason">Cross-asset sector cointegration.</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
+                    <!-- RIGHT: KPI strip + equity chart -->
+                    <div class="strat-command-right card glass">
 
-                <!-- ===== RECOMMENDED STOCKS PANEL ===== -->
-                <div class="analytics-row" style="margin-bottom: 20px; gap: 20px;">
-                    <div class="card glass" style="flex: 1; padding: 20px;">
-                        <h3 style="font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px;"><i class="fa-solid fa-star" style="color: var(--accent);"></i> &nbsp;Recommended Stocks for Backtesting</h3>
-                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px;">
-                            <!-- High Liquidity -->
-                            <div>
-                                <div style="font-size: 10px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;"><i class="fa-solid fa-droplet"></i> High Liquidity</div>
-                                <div style="display: flex; flex-direction: column; gap: 5px;">
-                                    <button class="rec-stock-btn" onclick="loadStockFromChip('NABIL')"><span class="rs-sym">NABIL</span><span class="rs-tag">Commercial Bank</span></button>
-                                    <button class="rec-stock-btn" onclick="loadStockFromChip('NICA')"><span class="rs-sym">NICA</span><span class="rs-tag">Commercial Bank</span></button>
-                                    <button class="rec-stock-btn" onclick="loadStockFromChip('GBIME')"><span class="rs-sym">GBIME</span><span class="rs-tag">Commercial Bank</span></button>
-                                    <button class="rec-stock-btn" onclick="loadStockFromChip('SCB')"><span class="rs-sym">SCB</span><span class="rs-tag">Commercial Bank</span></button>
-                                    <button class="rec-stock-btn" onclick="loadStockFromChip('NLIC')"><span class="rs-sym">NLIC</span><span class="rs-tag">Insurance</span></button>
-                                </div>
+                        <div class="strat-kpi-bar">
+                            <div class="strat-kpi">
+                                <span class="strat-kpi__label">Total Return</span>
+                                <span class="strat-kpi__value" id="strat-bt-return">--</span>
                             </div>
-                            <!-- Trend Friendly -->
-                            <div>
-                                <div style="font-size: 10px; font-weight: 700; color: #8b5cf6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;"><i class="fa-solid fa-arrow-trend-up"></i> Trend-Friendly</div>
-                                <div style="display: flex; flex-direction: column; gap: 5px;">
-                                    <button class="rec-stock-btn" onclick="loadStockFromChip('CHCL')" style="border-color: rgba(139,92,246,0.1);"><span class="rs-sym">CHCL</span><span class="rs-tag">Hydro</span></button>
-                                    <button class="rec-stock-btn" onclick="loadStockFromChip('NIFRA')" style="border-color: rgba(139,92,246,0.1);"><span class="rs-sym">NIFRA</span><span class="rs-tag">Infrastructure</span></button>
-                                    <button class="rec-stock-btn" onclick="loadStockFromChip('HIDCL')" style="border-color: rgba(139,92,246,0.1);"><span class="rs-sym">HIDCL</span><span class="rs-tag">Hydro</span></button>
-                                    <button class="rec-stock-btn" onclick="loadStockFromChip('SHIVM')" style="border-color: rgba(139,92,246,0.1);"><span class="rs-sym">SHIVM</span><span class="rs-tag">Microfinance</span></button>
-                                </div>
+                            <div class="strat-kpi-divider"></div>
+                            <div class="strat-kpi">
+                                <span class="strat-kpi__label">Sharpe</span>
+                                <span class="strat-kpi__value" id="strat-bt-sharpe">--</span>
                             </div>
-                            <!-- Stat Arb Pairs -->
-                            <div>
-                                <div style="font-size: 10px; font-weight: 700; color: var(--color-up); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;"><i class="fa-solid fa-scale-balanced"></i> Stat Arb Pairs</div>
-                                <div style="display: flex; flex-direction: column; gap: 5px;">
-                                    <button class="rec-pair-btn" onclick="loadPairFromChip('NABIL','NICA')"><span class="rs-sym">NABIL / NICA</span></button>
-                                    <button class="rec-pair-btn" onclick="loadPairFromChip('GBIME','NABIL')"><span class="rs-sym">GBIME / NABIL</span></button>
-                                    <button class="rec-pair-btn" onclick="loadPairFromChip('NLIC','SICL')"><span class="rs-sym">NLIC / SICL</span></button>
-                                </div>
-                                <div style="margin-top: 8px; font-size: 10px; color: var(--text-muted);"><i class="fa-solid fa-info-circle"></i> Loads pair into Pairs view</div>
+                            <div class="strat-kpi-divider"></div>
+                            <div class="strat-kpi">
+                                <span class="strat-kpi__label">Max Drawdown</span>
+                                <span class="strat-kpi__value strat-kpi__value--down" id="strat-bt-drawdown">--</span>
+                            </div>
+                            <div class="strat-kpi-divider"></div>
+                            <div class="strat-kpi">
+                                <span class="strat-kpi__label">Win Rate</span>
+                                <span class="strat-kpi__value" id="strat-bt-winrate">--</span>
+                            </div>
+                            <div class="strat-kpi-divider"></div>
+                            <div class="strat-kpi">
+                                <span class="strat-kpi__label">Trades</span>
+                                <span class="strat-kpi__value" id="strat-trades-badge">--</span>
                             </div>
                         </div>
-                    </div>
-                </div>
 
-                <!-- Bottom Row: Strategy Backtester Console -->
-                <div class="analytics-row" style="margin-bottom: 24px; gap: 20px;">
-                    <!-- Backtester Config Card -->
-                    <div class="card glass flex-1" style="min-width: 320px; display: flex; flex-direction: column; justify-content: space-between;">
-                        <div>
-                            <h2 style="font-size: 20px; font-weight: 700; margin-bottom: 16px;"><i class="fa-solid fa-circle-play"></i> Backtester Console</h2>
-                            
-                            <div style="display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px;">
-                                <div>
-                                    <label for="strat-backtest-select" style="display: block; font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase;">Active Strategy</label>
-                                    <select id="strat-backtest-select" style="width: 100%; padding: 10px; border-radius: 12px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); color: var(--text-primary); outline: none;">
-                                        <option value="TMS" selected style="background:#090d16;">Trend Momentum (TMS)</option>
-                                        <option value="MRS" style="background:#090d16;">Mean Reversion (MRS)</option>
-                                        <option value="SAS" style="background:#090d16;">Statistical Arbitrage (SAS)</option>
-                                    </select>
-                                </div>
-                                <button id="run-strat-backtest-btn" class="btn btn-outline" style="width: 100%; border-color: var(--accent-purple); color: var(--accent-purple); justify-content: center; font-weight: 700;"><i class="fa-solid fa-play"></i> Run Historical Backtest</button>
-                            </div>
-
-                            <!-- Backtest KPI Grid -->
-                            <div class="dashboard-grid" style="grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 0;">
-                                <div class="card glass kpi-card" style="padding: 10px; gap: 8px;">
-                                    <div class="kpi-info">
-                                        <h3 style="font-size: 11px; margin-bottom: 1px; color: var(--text-secondary);">Total Return</h3>
-                                        <span class="kpi-value" id="strat-bt-return" style="font-size: 16px;">--</span>
-                                    </div>
-                                </div>
-                                <div class="card glass kpi-card" style="padding: 10px; gap: 8px;">
-                                    <div class="kpi-info">
-                                        <h3 style="font-size: 11px; margin-bottom: 1px; color: var(--text-secondary);">Sharpe Ratio</h3>
-                                        <span class="kpi-value" id="strat-bt-sharpe" style="font-size: 16px;">--</span>
-                                    </div>
-                                </div>
-                                <div class="card glass kpi-card" style="padding: 10px; gap: 8px;">
-                                    <div class="kpi-info">
-                                        <h3 style="font-size: 11px; margin-bottom: 1px; color: var(--text-secondary);">Max Drawdown</h3>
-                                        <span class="kpi-value" id="strat-bt-drawdown" style="font-size: 16px; color: var(--color-down);">--</span>
-                                    </div>
-                                </div>
-                                <div class="card glass kpi-card" style="padding: 10px; gap: 8px;">
-                                    <div class="kpi-info">
-                                        <h3 style="font-size: 11px; margin-bottom: 1px; color: var(--text-secondary);">Win Rate</h3>
-                                        <span class="kpi-value" id="strat-bt-winrate" style="font-size: 16px;">--</span>
-                                    </div>
-                                </div>
-                            </div>
+                        <div class="strat-chart-header">
+                            <span style="font-size:13px;font-weight:700;color:var(--text-primary);">Equity Curve</span>
+                            <span class="strat-chart-sub" id="strat-curve-subtitle">Account balance trajectory from 100k starting capital</span>
                         </div>
-                        <div class="info-footnote" style="margin-top: 16px;">
-                            <i class="fa-solid fa-circle-info info-icon"></i>
-                            <span>Unified model includes 0.4% roundtrip transaction cost, 0.05% slippage friction, t-1 leakage protection, and volatility size adjustment.</span>
-                        </div>
-                    </div>
-
-                    <!-- Strategy Equity Curve Chart -->
-                    <div class="card glass chart-card flex-2" style="min-width: 480px;">
-                        <div class="card-header">
-                            <div>
-                                <h2>Strategy Equity Curve</h2>
-                                <p class="card-subtitle" id="strat-curve-subtitle">Account balance trajectory relative to 100k starting capital</p>
-                            </div>
-                            <span class="badge" id="strat-trades-badge">Trades: --</span>
-                        </div>
-                        <div class="chart-container">
+                        <div class="chart-container" style="flex:1;min-height:220px;">
                             <canvas id="stratEquityChart"></canvas>
                         </div>
+
                     </div>
                 </div>
 
-                <!-- ===== STRATEGY HELP TEXT ===== -->
-                <div class="analytics-row" style="margin-bottom: 24px; gap: 20px;">
-                    <div class="card glass" style="flex: 1; padding: 20px;">
-                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 16px;">
-                            <i class="fa-solid fa-circle-question" style="color: var(--accent-purple); font-size: 17px;"></i>
-                            <h3 style="font-size: 15px; font-weight: 700;">Strategy Selection Guide</h3>
+                <!-- Strategy help accordion (collapsed) -->
+                <details class="strat-help-accordion">
+                    <summary class="strat-help-summary"><i class="fa-solid fa-circle-question"></i> Strategy Selection Guide</summary>
+                    <div class="strat-help-grid">
+                        <div class="help-strat-block" style="background:rgba(245,158,11,0.04);border:1px solid rgba(245,158,11,0.14);">
+                            <div style="font-weight:700;font-size:13px;color:var(--accent);margin-bottom:8px;"><i class="fa-solid fa-arrow-trend-up"></i> Trend Momentum (TMS)</div>
+                            <div style="font-size:12px;color:var(--text-secondary);line-height:1.7;">Best for <strong>trending markets</strong>.<br>&checkmark; SMA20 &gt; SMA50 &gt; SMA200<br>&checkmark; RSI &gt; 55 (BUY) / &lt; 45 (SELL)<br><span style="color:#f43f5e;margin-top:6px;display:block;">&cross; Avoid sideways / choppy</span></div>
                         </div>
-                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;">
-                            <!-- TMS Help -->
-                            <div class="help-strat-block" style="background: rgba(245,158,11,0.04); border: 1px solid rgba(245,158,11,0.14);">
-                                <div style="font-weight: 700; font-size: 13px; color: var(--accent); margin-bottom: 8px;"><i class="fa-solid fa-arrow-trend-up"></i> Trend Momentum (TMS)</div>
-                                <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.7;">
-                                    Best for <strong>trending markets</strong>.<br>
-                                    &checkmark; SMA20 &gt; SMA50 &gt; SMA200<br>
-                                    &checkmark; RSI &gt; 55 (BUY) / &lt; 45 (SELL)<br>
-                                    &checkmark; Clear directional momentum<br>
-                                    <span style="color: #f43f5e; display: block; margin-top: 6px;">&cross; Avoid sideways / choppy markets</span>
-                                </div>
-                            </div>
-                            <!-- MRS Help -->
-                            <div class="help-strat-block" style="background: rgba(139,92,246,0.04); border: 1px solid rgba(139,92,246,0.14);">
-                                <div style="font-weight: 700; font-size: 13px; color: var(--accent-purple); margin-bottom: 8px;"><i class="fa-solid fa-wave-square"></i> Mean Reversion (MRS)</div>
-                                <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.7;">
-                                    Best for <strong>sideways markets</strong>.<br>
-                                    &checkmark; Price at Bollinger extremes<br>
-                                    &checkmark; Z-score &le; &minus;2 (BUY) / &ge; +2 (SELL)<br>
-                                    &checkmark; Stable low-ATR environment<br>
-                                    <span style="color: #f43f5e; display: block; margin-top: 6px;">&cross; Avoid high volatility spikes / breakouts</span>
-                                </div>
-                            </div>
-                            <!-- SAS Help -->
-                            <div class="help-strat-block" style="background: rgba(16,185,129,0.04); border: 1px solid rgba(16,185,129,0.14);">
-                                <div style="font-weight: 700; font-size: 13px; color: var(--color-up); margin-bottom: 8px;"><i class="fa-solid fa-scale-balanced"></i> Statistical Arbitrage (SAS)</div>
-                                <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.7;">
-                                    Requires a <strong>cointegrated pair</strong>.<br>
-                                    &checkmark; ADF t-stat &le; &minus;3.3<br>
-                                    &checkmark; Stable hedge ratio (&beta;)<br>
-                                    &checkmark; Half-life: 5&ndash;40 days<br>
-                                    <span style="color: var(--accent); display: block; margin-top: 6px;"><i class="fa-solid fa-arrow-right"></i> Use <strong>Pairs Trading</strong> view for SAS</span>
-                                </div>
-                            </div>
+                        <div class="help-strat-block" style="background:rgba(139,92,246,0.04);border:1px solid rgba(139,92,246,0.14);">
+                            <div style="font-weight:700;font-size:13px;color:var(--accent-purple);margin-bottom:8px;"><i class="fa-solid fa-wave-square"></i> Mean Reversion (MRS)</div>
+                            <div style="font-size:12px;color:var(--text-secondary);line-height:1.7;">Best for <strong>sideways markets</strong>.<br>&checkmark; Price at Bollinger extremes<br>&checkmark; Z-score &le; &minus;2 / &ge; +2<br><span style="color:#f43f5e;margin-top:6px;display:block;">&cross; Avoid breakouts / spikes</span></div>
+                        </div>
+                        <div class="help-strat-block" style="background:rgba(16,185,129,0.04);border:1px solid rgba(16,185,129,0.14);">
+                            <div style="font-weight:700;font-size:13px;color:var(--color-up);margin-bottom:8px;"><i class="fa-solid fa-scale-balanced"></i> Statistical Arb (SAS)</div>
+                            <div style="font-size:12px;color:var(--text-secondary);line-height:1.7;">Requires a <strong>cointegrated pair</strong>.<br>&checkmark; ADF t-stat &le; &minus;3.3<br>&checkmark; Half-life: 5&ndash;40 days<br><span style="color:var(--accent);margin-top:6px;display:block;"><i class="fa-solid fa-arrow-right"></i> Use Pairs Trading view</span></div>
                         </div>
                     </div>
-                </div>
+                </details>
 
             </div>
         </main>
