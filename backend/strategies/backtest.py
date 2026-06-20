@@ -253,7 +253,7 @@ def run_sas_backtest(strategy, symbol: str, data: dict) -> dict:
     spread = partner["spread"]
     
     n = len(dates_aligned)
-    zscores = compute_rolling_zscore(spread, window=60)
+    zscores = compute_rolling_zscore(spread, period=60)
     
     window = data.get("window") or {}
     req_start = window.get("start_date")
@@ -318,7 +318,7 @@ def run_sas_backtest(strategy, symbol: str, data: dict) -> dict:
             trade_ret = (pnl - cost_friction - slippage_cost) / capital if capital > 0 else 0.0
             trade_ret *= position_scale # scale exposure size
             
-            step_equity = equity_curve[-1] * (1.0 + trade_ret)
+            step_equity = equity_curve[entry_idx - trade_start + 1] * (1.0 + trade_ret)
             
             if exit_trade:
                 trades.append(trade_ret)

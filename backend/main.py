@@ -2,7 +2,9 @@ import os
 import math
 import json
 from datetime import datetime, timedelta
-from fastapi import FastAPI, HTTPException
+from typing import Optional
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+import asyncio
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from backend.providers.chain import get_provider_chain
@@ -39,6 +41,109 @@ def safe_float(val, default=0.0):
         return default
 
 
+def structure_quarterly_financials(growths: list, shares_outstanding: float = 0) -> list:
+    """
+    Groups raw quartesGrowths entries by (fiscal_year, quarter) and extracts key metrics,
+    sorting the resulting list chronologically.
+    """
+    if not growths:
+        return []
+    
+    groups = {}
+    target_particulars = {
+        "revenue_ttm",
+        "net_profit_ttm",
+        "eps_ttm",
+        "bvps",
+        "roe_ttm",
+        "roa_ttm",
+        "net_margin_ttm",
+        "asset_turnover_ttm",
+        "netprofitqtrly_yoy_growth",
+        "revenuettm_yoy_growth",
+    }
+    
+    for entry in growths:
+        if not isinstance(entry, dict):
+            continue
+        fy = entry.get("fiscal_year")
+        q = entry.get("quarter")
+        if fy is None or q is None:
+            continue
+            
+        try:
+            q_val = int(q)
+        except (ValueError, TypeError):
+            q_val = q
+            
+        group_key = (fy, q_val)
+        if group_key not in groups:
+            groups[group_key] = {
+                "fiscal_year": fy,
+                "quarter": q_val,
+                "financial_date": None,
+                "revenue_ttm": None,
+                "net_profit_ttm": None,
+                "eps_ttm": None,
+                "bvps": None,
+                "roe_ttm": None,
+                "roa_ttm": None,
+                "net_margin_ttm": None,
+                "asset_turnover_ttm": None,
+                "netprofitqtrly_yoy_growth": None,
+                "revenuettm_yoy_growth": None,
+            }
+            
+        # Extract financial_date from field if present
+        fd = entry.get("financial_date")
+        if fd and not groups[group_key]["financial_date"]:
+            groups[group_key]["financial_date"] = fd
+            
+        # Extract particulars
+        part = entry.get("particulars")
+        if part in target_particulars:
+            val = entry.get("value")
+            raw_val = safe_float(val, None) if val is not None else None
+            # bvps from quartesGrowths is total equity (e.g. 25B), convert to per-share
+            if part == "bvps" and raw_val is not None and shares_outstanding > 0:
+                raw_val = raw_val / shares_outstanding
+            groups[group_key][part] = raw_val
+        elif part == "financial_date":
+            # Just in case financial_date is passed as a particulars string
+            val = entry.get("value")
+            if val:
+                groups[group_key]["financial_date"] = str(val)
+                
+    result = list(groups.values())
+    
+    def parse_fy(fy):
+        if not fy:
+            return 0
+        fy_str = str(fy)
+        if "/" in fy_str:
+            parts = fy_str.split("/")
+            try:
+                return int(parts[0])
+            except ValueError:
+                pass
+        try:
+            return int(fy_str)
+        except ValueError:
+            return 0
+
+    def get_sort_key(item):
+        fy = item.get("fiscal_year")
+        q = item.get("quarter")
+        try:
+            q_val = int(q) if q is not None else 0
+        except ValueError:
+            q_val = 0
+        return (parse_fy(fy), q_val)
+        
+    result.sort(key=get_sort_key)
+    return result
+
+
 def _map_provider_source(meta_source: str) -> tuple:
     """
     Map the provider-chain meta source ('live' | 'cache' | 'stale') to the
@@ -70,11 +175,11 @@ def get_stock_details(symbol: str):
     cache_key = f"stock:{symbol}:quote"
     cache = get_cache_manager()
     
-    # 1. Try cache first
+    # 1. Try cache first — skip if stale or missing required fields (e.g. financial_history)
     cached_result = cache.get_with_freshness(cache_key)
     if cached_result:
         value, is_fresh = cached_result
-        if is_fresh:
+        if is_fresh and "financial_history" in value:
             return value
     
     # 2. Fetch from provider
@@ -109,9 +214,6 @@ def get_stock_details(symbol: str):
     # 6. Generate guidance if needed
     guidance_engine = get_guidance_engine()
     quality_banner = guidance_engine.generate_data_quality_banner(quality_report)
-    
-    # 7. Cache the result
-    cache.set(cache_key, normalized_quote, ttl_seconds=45)
     
     # 8. Convert to legacy format for backward compatibility + add metadata
     legacy_data = denormalize_to_legacy_format(normalized_quote)
@@ -167,6 +269,8 @@ def get_stock_details(symbol: str):
         "book_value": bvps,
         "pe": safe_float(funda_table.get("pe_ratio")),
         "pb": safe_float(funda_table.get("pb_ratio")),
+        "dividend_yield": safe_float(funda_table.get("total_dividend_to_ltp")) * 100 if funda_table.get("total_dividend_to_ltp") is not None else 0.0,
+        "payout_ratio": safe_float(funda_table.get("total_dividend_payout_ratio")),
         "graham_number": round(graham_num, 2),
         "graham_discount_pct": round(graham_discount, 2),
         "dcf_value": round(dcf_value, 2),
@@ -188,12 +292,19 @@ def get_stock_details(symbol: str):
             "public_holding": safe_float(general_info.get("public_holding")) * 100 if general_info.get("public_holding") else 0.0,
         },
         "quarterly_growth": props.get("quartesGrowths", [])[:12],
+        "financial_history": structure_quarterly_financials(
+            props.get("quartesGrowths", []),
+            shares_outstanding=safe_float(master_data.get("shares_outstnading"))
+        ),
         "source": meta["source"],
         "confidence": meta["confidence"],
         "timestamp": meta["timestamp"],
         "quality": quality_report,
         "quality_banner": quality_banner,
     }
+    
+    # Cache the result (Bug #3 Cache Schema Mismatch fix)
+    cache.set(cache_key, clean_data, ttl_seconds=45)
     
     return clean_data
 
@@ -278,6 +389,71 @@ def simulate_stock_tick(symbol: str):
     volatility = estimate_volatility(closes)
     reason = "data is stale" if data_is_stale else "market idle (closed)"
     return simulate_tick(base_price, volatility=volatility, reason=reason)
+
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: list[WebSocket] = []
+
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.append(websocket)
+
+    def disconnect(self, websocket: WebSocket):
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
+
+    async def broadcast(self, message: dict):
+        for connection in self.active_connections:
+            try:
+                await connection.send_json(message)
+            except:
+                pass
+
+manager = ConnectionManager()
+
+@app.websocket("/ws/stream")
+async def websocket_endpoint(websocket: WebSocket):
+    await manager.connect(websocket)
+    try:
+        # A simple subscription loop where the client can send {"subscribe": "SYMBOL"}
+        subscribed_symbols = set()
+        
+        # We can run a background task for this specific connection to stream updates
+        async def stream_updates():
+            while True:
+                await asyncio.sleep(5) # Stream every 5 seconds instead of 10s polling
+                if not subscribed_symbols:
+                    continue
+                for sym in subscribed_symbols:
+                    try:
+                        # Re-use the existing simulate logic to get the tick
+                        tick_data = simulate_stock_tick(sym)
+                        await websocket.send_json({"type": "TICK", "symbol": sym, "data": tick_data})
+                    except Exception as e:
+                        print(f"Error streaming tick for {sym}: {e}")
+
+        stream_task = asyncio.create_task(stream_updates())
+        
+        while True:
+            data = await websocket.receive_text()
+            try:
+                msg = json.loads(data)
+                if msg.get("action") == "subscribe":
+                    sym = msg.get("symbol", "").upper()
+                    if sym:
+                        subscribed_symbols.add(sym)
+                elif msg.get("action") == "unsubscribe":
+                    sym = msg.get("symbol", "").upper()
+                    if sym in subscribed_symbols:
+                        subscribed_symbols.remove(sym)
+            except json.JSONDecodeError:
+                pass
+                
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)
+        if 'stream_task' in locals():
+            stream_task.cancel()
+
 
 
 @app.get("/api/stocks")
@@ -372,7 +548,7 @@ def get_strategies_signal(symbol: str):
         raise HTTPException(status_code=400, detail=str(e))
 
 @app.get("/api/strategies/backtest")
-def get_strategies_backtest(symbol: str, strategy: str, start_date: str = None, end_date: str = None):
+def get_strategies_backtest(symbol: str, strategy: str, start_date: Optional[str] = None, end_date: Optional[str] = None):
     symbol = symbol.upper().strip()
     strategy = strategy.upper().strip()
     cache = get_cache_manager()
@@ -410,7 +586,7 @@ def get_strategies_backtest(symbol: str, strategy: str, start_date: str = None, 
 
 
 @app.post("/api/backtest")
-def run_backtest(symbol: str, strategy: str, start_date: str = None, end_date: str = None):
+def run_backtest(symbol: str, strategy: str, start_date: Optional[str] = None, end_date: Optional[str] = None):
     """
     Spec §11 endpoint: POST /api/backtest.
 

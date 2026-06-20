@@ -4,12 +4,14 @@ let priceChartInstance = null;
 let growthChartInstance = null;
 let stratEquityChartInstance = null;
 let activeSymbol = "NIFRA";
-let refreshInterval = null;
-let simInterval = null;
+let wsClient = null;
 let strategyStockLoaded = false; // Tracks whether signals have been loaded for strategy view
 
-// Base API URL for local filesystem loading support
-const API_BASE = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000' : '';
+// Base API URL — always uses same host:port the page was served from
+const API_BASE = window.location.protocol === 'file:'
+    ? 'http://127.0.0.1:8000'
+    : window.location.origin;
+
 
 // 1. LRU Cache (max 10 items) for instant symbol switching revalidation
 const lruCache = new Map();
@@ -83,11 +85,17 @@ async function initApp() {
         }
     });
 
-    // Quick Select Buttons
+    // Quick Select Buttons — update search bar and load data in place (no forced view switch)
     document.querySelectorAll(".quick-select-btn").forEach(btn => {
         btn.addEventListener("click", (e) => {
             const currentBtn = e.target.closest(".quick-select-btn");
             const symbol = currentBtn.getAttribute("data-symbol");
+            if (!symbol) return; // Navigation buttons have no data-symbol
+            const searchInput = document.getElementById("symbol-search");
+            if (searchInput) searchInput.value = symbol;
+            // Hide autocomplete if open
+            const autocomplete = document.getElementById("autocomplete-list");
+            if (autocomplete) autocomplete.classList.add("hidden");
             loadStockData(symbol, true);
         });
     });
@@ -95,14 +103,17 @@ async function initApp() {
     // Initial fetch (load default)
     loadStockData(activeSymbol, true);
 
-    // Start real-time background polling (every 10 seconds)
-    startRealTimePolling();
+    // Start real-time background websocket connection
+    initWebSocket();
     
     // Initialize pairs trading console
     initPairsTrading();
     
     // Initialize strategies console
     initStrategies();
+
+    // Initialize unified navigation
+    initNavigation();
 
     // Simulation toggle
     const simToggle = document.getElementById("sim-toggle");
@@ -115,12 +126,10 @@ async function initApp() {
     simToggle.addEventListener("change", () => {
         const on = simToggle.checked;
         localStorage.setItem("simMode", on);
-        if (on) {
-            clearInterval(refreshInterval);
-            startSimPolling();
-        } else {
-            stopSimPolling();
-            startRealTimePolling();
+        // Note: With WebSockets, the server can be told to send sim vs real data,
+        // or we just re-fetch to get the simulated latest data and let the ws keep streaming.
+        if (wsClient && wsClient.readyState === WebSocket.OPEN) {
+            wsClient.send(JSON.stringify({action: "subscribe", symbol: activeSymbol}));
         }
     });
 }
@@ -252,9 +261,7 @@ async function loadStockData(symbol, showLoading = false) {
     try {
         const res = await fetch(`${API_BASE}/api/stock/${symbol}`);
         if (!res.ok) {
-            if (showLoading) {
-                alert(`Stock symbol '${symbol}' not found or error fetching data.`);
-            }
+            updateStatusText(`Symbol '${symbol}' not found or server error`);
             return;
         }
         
@@ -267,15 +274,18 @@ async function loadStockData(symbol, showLoading = false) {
             if (data.price) {
                 saveToLRU(symbol, data);
                 updateUI(data);
+                
+                // Subscribe to websocket stream for this symbol
+                if (wsClient && wsClient.readyState === WebSocket.OPEN) {
+                    wsClient.send(JSON.stringify({action: "subscribe", symbol: symbol}));
+                }
             }
             updateStatusText(`Last Sync: ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`);
         }
         
     } catch (e) {
         console.error("Error loading stock data:", e);
-        if (showLoading) {
-            alert("Failed to connect to the analysis backend.");
-        }
+        updateStatusText("Backend offline — start the server and refresh");
     } finally {
         if (showLoading && loader) {
             loader.classList.add("hidden");
@@ -283,41 +293,48 @@ async function loadStockData(symbol, showLoading = false) {
     }
 }
 
-// Background polling for real-time changes
-function startRealTimePolling() {
-    if (refreshInterval) {
-        clearInterval(refreshInterval);
-    }
-    refreshInterval = setInterval(() => {
+// Real-time WebSocket connection
+function initWebSocket() {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const host = window.location.port ? window.location.host : '127.0.0.1:8000';
+    const wsUrl = `${protocol}//${host}/ws/stream`;
+    
+    wsClient = new WebSocket(wsUrl);
+    
+    wsClient.onopen = () => {
+        console.log("[WebSocket] Connected");
         if (activeSymbol) {
-            console.log(`[Real-time polling] Refreshing data for ${activeSymbol}...`);
-            loadStockData(activeSymbol, false);
+            wsClient.send(JSON.stringify({action: "subscribe", symbol: activeSymbol}));
         }
-    }, 10000); // 10 seconds interval
-}
-
-function startSimPolling() {
-    if (simInterval) clearInterval(simInterval);
-    simInterval = setInterval(() => {
-        if (!activeSymbol) return;
-        fetch(`/api/stock/${activeSymbol}/simulate`)
-            .then(r => r.json())
-            .then(data => {
+    };
+    
+    wsClient.onmessage = (event) => {
+        try {
+            const msg = JSON.parse(event.data);
+            if (msg.type === "TICK" && msg.symbol === activeSymbol) {
+                const data = msg.data;
                 document.getElementById("stock-price").textContent = formatNumber(data.price, true);
                 const badge = document.getElementById("stock-change");
                 const pct = data.change_pct || 0;
                 badge.innerHTML = `${pct >= 0 ? '<i class="fa-solid fa-caret-up"></i>' : '<i class="fa-solid fa-caret-down"></i>'} ${Math.abs(pct).toFixed(2)}%`;
                 badge.className = `change-badge ${pct >= 0 ? "up" : "down"}`;
-            })
-            .catch(() => {});
-    }, 7000);
-}
-
-function stopSimPolling() {
-    if (simInterval) {
-        clearInterval(simInterval);
-        simInterval = null;
-    }
+                
+                // Optional: update chart if applicable
+                if (priceChartInstance) {
+                    // Update chart efficiently
+                    const ds = priceChartInstance.data.datasets[0];
+                    // Example: append to latest or update the last point
+                }
+            }
+        } catch (e) {
+            console.error("WS Parse error", e);
+        }
+    };
+    
+    wsClient.onclose = () => {
+        console.log("[WebSocket] Disconnected, retrying...");
+        setTimeout(initWebSocket, 5000);
+    };
 }
 
 function updateStatusText(text) {
@@ -372,15 +389,19 @@ function updateUI(data) {
     const sliderRange = document.getElementById("val-slider-range");
     const rangeStatus = document.getElementById("val-range-status");
     
-    if (rangeFloor > 0 && rangeCeiling > 0) {
+    if (rangeFloor > 0 && rangeCeiling > 0 && !isNaN(rangeFloor) && !isNaN(rangeCeiling)) {
+        // Handle Inverted Bounds (Ceiling < Floor) which is common in NEPSE
+        const lowerBound = Math.min(rangeFloor, rangeCeiling);
+        const upperBound = Math.max(rangeFloor, rangeCeiling);
+        const isInverted = rangeCeiling < rangeFloor;
+        
         sliderFloorText.textContent = `Floor: NPR ${rangeFloor.toFixed(2)}`;
         sliderCeilingText.textContent = `Ceiling: NPR ${rangeCeiling.toFixed(2)}`;
         sliderPriceText.textContent = `Price: NPR ${currentPrice.toFixed(2)}`;
         
-        // Calculate pin percentage positioning relative to floor and ceiling
         let percent = 50;
-        if (rangeCeiling > rangeFloor) {
-            percent = ((currentPrice - rangeFloor) / (rangeCeiling - rangeFloor)) * 100;
+        if (upperBound > lowerBound) {
+            percent = ((currentPrice - lowerBound) / (upperBound - lowerBound)) * 100;
         }
         percent = Math.max(0, Math.min(100, percent));
         
@@ -388,22 +409,28 @@ function updateUI(data) {
         sliderRange.style.left = `0%`;
         sliderRange.style.width = `100%`;
         
-        if (currentPrice < rangeFloor) {
-            rangeStatus.textContent = "Under Floor";
+        if (isInverted) {
+            sliderRange.style.background = "linear-gradient(90deg, rgba(239, 68, 68, 0.3), rgba(34, 197, 94, 0.3))"; // Red to Green since Ceiling is lower
+        } else {
+            sliderRange.style.background = "linear-gradient(90deg, rgba(34, 197, 94, 0.3), rgba(239, 68, 68, 0.3))";
+        }
+        
+        if (currentPrice < lowerBound) {
+            rangeStatus.textContent = "Deep Discount";
             rangeStatus.style.background = "var(--color-up-bg)";
             rangeStatus.style.color = "var(--color-up)";
-        } else if (currentPrice > rangeCeiling) {
-            rangeStatus.textContent = "Above Ceiling";
+        } else if (currentPrice > upperBound) {
+            rangeStatus.textContent = "High Premium";
             rangeStatus.style.background = "var(--color-down-bg)";
             rangeStatus.style.color = "var(--color-down)";
         } else {
-            const ratio = (currentPrice - rangeFloor) / (rangeCeiling - rangeFloor);
+            const ratio = (currentPrice - lowerBound) / (upperBound - lowerBound);
             if (ratio < 0.33) {
                 rangeStatus.textContent = "Undervalued";
                 rangeStatus.style.background = "rgba(16, 185, 129, 0.1)";
                 rangeStatus.style.color = "var(--color-up)";
             } else if (ratio > 0.67) {
-                rangeStatus.textContent = "Premium";
+                rangeStatus.textContent = "Overvalued";
                 rangeStatus.style.background = "rgba(245, 158, 11, 0.1)";
                 rangeStatus.style.color = "var(--accent)";
             } else {
@@ -470,6 +497,121 @@ function updateUI(data) {
     
     document.getElementById("val-promoter-shares").textContent = formatNumber(promoterQty);
     document.getElementById("val-public-shares").textContent = formatNumber(publicQty);
+    
+    // ────────────────────────────────────────────────────────────
+    // Financials View — populate all fields
+    // ────────────────────────────────────────────────────────────
+
+    // Stock context header in Financials
+    const finSymbolBadge = document.getElementById("fin-symbol-badge");
+    const finStockName   = document.getElementById("fin-stock-name");
+    const finSectorBadge = document.getElementById("fin-sector-badge");
+    const finPriceEl     = document.getElementById("fin-price");
+    const finChangeBadge = document.getElementById("fin-change-badge");
+    const fin52Low       = document.getElementById("fin-52w-low");
+    const fin52High      = document.getElementById("fin-52w-high");
+    const finBarFill     = document.getElementById("fin-range-bar-fill");
+    const finVolumeEl    = document.getElementById("fin-volume");
+    const finMktCapEl    = document.getElementById("fin-mktcap");
+    const finPeEl        = document.getElementById("fin-pe");
+    const finPeSubEl     = document.getElementById("fin-pe-sub");
+    const finPbEl        = document.getElementById("fin-pb");
+    const finPbSubEl     = document.getElementById("fin-pb-sub");
+
+    if (finSymbolBadge) finSymbolBadge.textContent = data.symbol || "--";
+    if (finStockName)   finStockName.textContent   = data.name   || "--";
+    if (finSectorBadge) finSectorBadge.textContent = data.sector || "--";
+    if (finPriceEl)     finPriceEl.textContent     = `NPR ${(data.price || 0).toFixed(2)}`;
+
+    if (finChangeBadge) {
+        const finChgPct = data.change_pct ?? 0;
+        finChangeBadge.innerHTML = `${finChgPct >= 0 ? '<i class="fa-solid fa-caret-up"></i>' : '<i class="fa-solid fa-caret-down"></i>'} ${Math.abs(finChgPct).toFixed(2)}%`;
+        finChangeBadge.className = `change-badge ${finChgPct >= 0 ? 'up' : 'down'}`;
+    }
+
+    const wkLow  = data["52_week_low"]  || 0;
+    const wkHigh = data["52_week_high"] || 0;
+    if (fin52Low)  fin52Low.textContent  = wkLow  ? `NPR ${wkLow.toFixed(0)}`  : "--";
+    if (fin52High) fin52High.textContent = wkHigh ? `NPR ${wkHigh.toFixed(0)}` : "--";
+    if (finBarFill && wkHigh > wkLow && wkLow > 0) {
+        const pct = Math.max(0, Math.min(100, ((data.price - wkLow) / (wkHigh - wkLow)) * 100));
+        finBarFill.style.left = `${pct}%`;
+    }
+
+    if (finVolumeEl)  finVolumeEl.textContent  = data.volume  ? formatNumber(data.volume)  : "--";
+    const mktCap = (data.shares_outstanding || 0) * (data.price || 0);
+    if (finMktCapEl)  finMktCapEl.textContent  = mktCap > 0 ? formatNumber(mktCap, true) : "--";
+
+    if (finPeEl)    finPeEl.textContent    = data.pe   ? data.pe.toFixed(2)  : "--";
+    if (finPeSubEl) finPeSubEl.textContent = data.pe   ? (data.pe < 20 ? "Reasonable P/E" : data.pe < 40 ? "Elevated P/E" : "High P/E") : "Price / Earnings";
+    if (finPbEl)    finPbEl.textContent    = data.pb   ? data.pb.toFixed(2)  : "--";
+    if (finPbSubEl) finPbSubEl.textContent = data.book_value ? `BVPS: NPR ${data.book_value.toFixed(2)}` : "Price / Book Value";
+
+    // Dividend KPIs
+    const finDivYield   = document.getElementById("fin-div-yield");
+    const finPayoutRatio= document.getElementById("fin-payout-ratio");
+    if (finDivYield)    finDivYield.textContent    = (data.dividend_yield !== undefined && data.dividend_yield !== null) ? data.dividend_yield.toFixed(2) : "--";
+    if (finPayoutRatio) finPayoutRatio.textContent = (data.payout_ratio   !== undefined && data.payout_ratio   !== null) ? data.payout_ratio.toFixed(2)   : "--";
+
+    // Render Financial History Tables
+    const stmtTbody   = document.getElementById("financials-stmt-tbody");
+    const ratiosTbody = document.getElementById("financials-ratios-tbody");
+    
+    if (stmtTbody && ratiosTbody) {
+        stmtTbody.innerHTML   = "";
+        ratiosTbody.innerHTML = "";
+        
+        const history = data.financial_history || [];
+        if (history.length === 0) {
+            stmtTbody.innerHTML   = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:24px;">No quarterly financial history available</td></tr>`;
+            ratiosTbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:24px;">No financial ratios available</td></tr>`;
+        } else {
+            // Show most recent quarters first
+            const reversedHistory = [...history].reverse();
+            reversedHistory.forEach(item => {
+                const fy    = item.fiscal_year || "--";
+                const q     = (item.quarter !== null && item.quarter !== undefined) ? `Q${item.quarter}` : "--";
+                const rev   = (item.revenue_ttm !== null && item.revenue_ttm !== undefined)     ? formatNumber(item.revenue_ttm)      : "--";
+                const profit= (item.net_profit_ttm !== null && item.net_profit_ttm !== undefined)? formatNumber(item.net_profit_ttm)  : "--";
+                const epsVal= (item.eps_ttm !== null && item.eps_ttm !== undefined)              ? item.eps_ttm.toFixed(2)            : "--";
+                const bvpsVal=(item.bvps  !== null && item.bvps  !== undefined)                 ? item.bvps.toFixed(2)               : "--";
+                // YoY growth fields
+                const revYoY = (item.revenuettm_yoy_growth !== null && item.revenuettm_yoy_growth !== undefined)
+                    ? `<span class="fin-yoy ${item.revenuettm_yoy_growth >= 0 ? 'fin-yoy-up' : 'fin-yoy-down'}">${item.revenuettm_yoy_growth >= 0 ? '+' : ''}${(item.revenuettm_yoy_growth * 100).toFixed(1)}%</span>` : "--";
+                const profYoY = (item.netprofitqtrly_yoy_growth !== null && item.netprofitqtrly_yoy_growth !== undefined)
+                    ? `<span class="fin-yoy ${item.netprofitqtrly_yoy_growth >= 0 ? 'fin-yoy-up' : 'fin-yoy-down'}">${item.netprofitqtrly_yoy_growth >= 0 ? '+' : ''}${(item.netprofitqtrly_yoy_growth * 100).toFixed(1)}%</span>` : "--";
+
+                const trStmt = document.createElement("tr");
+                trStmt.innerHTML = `
+                    <td>${fy}</td>
+                    <td>${q}</td>
+                    <td>NPR ${rev}</td>
+                    <td>${revYoY}</td>
+                    <td>NPR ${profit}</td>
+                    <td>NPR ${epsVal}</td>
+                    <td>NPR ${bvpsVal}</td>
+                `;
+                stmtTbody.appendChild(trStmt);
+                
+                const roeVal    = (item.roe_ttm !== null && item.roe_ttm !== undefined)             ? `${(item.roe_ttm * 100).toFixed(2)}%`      : "--";
+                const roaVal    = (item.roa_ttm !== null && item.roa_ttm !== undefined)             ? `${(item.roa_ttm * 100).toFixed(2)}%`      : "--";
+                const marginVal = (item.net_margin_ttm !== null && item.net_margin_ttm !== undefined)? `${(item.net_margin_ttm * 100).toFixed(2)}%` : "--";
+                const turnoverVal=(item.asset_turnover_ttm !== null && item.asset_turnover_ttm !== undefined)? item.asset_turnover_ttm.toFixed(2)  : "--";
+                
+                const trRatio = document.createElement("tr");
+                trRatio.innerHTML = `
+                    <td>${fy}</td>
+                    <td>${q}</td>
+                    <td>${roeVal}</td>
+                    <td>${roaVal}</td>
+                    <td>${marginVal}</td>
+                    <td>${turnoverVal}</td>
+                    <td>${profYoY}</td>
+                `;
+                ratiosTbody.appendChild(trRatio);
+            });
+        }
+    }
     
     // Synchronize Quick Select State
     document.querySelectorAll(".quick-select-btn").forEach(btn => {
@@ -612,7 +754,14 @@ function renderDailyPriceChart(histData) {
     const bbLowerValues = bbLower.slice(-sliceCount);
     
     if (priceChartInstance) {
-        priceChartInstance.destroy();
+        priceChartInstance.data.labels = labels;
+        priceChartInstance.data.datasets[0].data = priceValues;
+        priceChartInstance.data.datasets[1].data = sma50Values;
+        priceChartInstance.data.datasets[2].data = sma200Values;
+        priceChartInstance.data.datasets[3].data = bbUpperValues;
+        priceChartInstance.data.datasets[4].data = bbLowerValues;
+        priceChartInstance.update('none'); // Update without animation for smoother streaming
+        return;
     }
     
     const ctxPrice = document.getElementById("priceRangeChart").getContext("2d");
@@ -757,33 +906,6 @@ let pairEquityChartInstance = null;
 
 // Initialize Stat Arb Event Handlers (called at end of initApp)
 function initPairsTrading() {
-    const navDashboardBtn = document.getElementById("nav-dashboard-btn");
-    const navPairsBtn = document.getElementById("nav-pairs-btn");
-    const navStratBtn = document.getElementById("nav-strategies-btn");
-    const dashboardView = document.getElementById("dashboard-view");
-    const pairsView = document.getElementById("pairs-view");
-    const stratView = document.getElementById("strategies-view");
-    
-    if (navDashboardBtn && navPairsBtn) {
-        navDashboardBtn.addEventListener("click", () => {
-            navDashboardBtn.classList.add("active");
-            navPairsBtn.classList.remove("active");
-            if (navStratBtn) navStratBtn.classList.remove("active");
-            dashboardView.classList.remove("hidden");
-            pairsView.classList.add("hidden");
-            if (stratView) stratView.classList.add("hidden");
-        });
-        
-        navPairsBtn.addEventListener("click", () => {
-            navPairsBtn.classList.add("active");
-            navDashboardBtn.classList.remove("active");
-            if (navStratBtn) navStratBtn.classList.remove("active");
-            pairsView.classList.remove("hidden");
-            dashboardView.classList.add("hidden");
-            if (stratView) stratView.classList.add("hidden");
-        });
-    }
-    
     // Scan button handler
     const scanBtn = document.getElementById("scan-pairs-btn");
     if (scanBtn) {
@@ -823,7 +945,7 @@ async function runSectorScan() {
         tbody.innerHTML = "";
         
         if (pairs.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="5" style="padding: 20px; text-align: center; color: var(--text-muted);">No cointegrated pairs found in this sector.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="5" style="padding: 20px; text-align: center; color: var(--text-muted);">No pairs met the required cointegration threshold (ADF t-stat &le; -3.3) over the 2-year lookback in this sector.</td></tr>`;
             return;
         }
         
@@ -1054,33 +1176,6 @@ function renderPairEquityChart(dates, equityCurve) {
 // ==========================
 
 function initStrategies() {
-    const navDashboardBtn = document.getElementById("nav-dashboard-btn");
-    const navPairsBtn = document.getElementById("nav-pairs-btn");
-    const navStratBtn = document.getElementById("nav-strategies-btn");
-    const dashboardView = document.getElementById("dashboard-view");
-    const pairsView = document.getElementById("pairs-view");
-    const stratView = document.getElementById("strategies-view");
-    
-    if (navStratBtn) {
-        navStratBtn.addEventListener("click", () => {
-            navStratBtn.classList.add("active");
-            navDashboardBtn.classList.remove("active");
-            navPairsBtn.classList.remove("active");
-            if (stratView) stratView.classList.remove("hidden");
-            if (dashboardView) dashboardView.classList.add("hidden");
-            if (pairsView) pairsView.classList.add("hidden");
-            
-            // Show empty state guidance if no stock has been loaded yet
-            if (!strategyStockLoaded || !activeSymbol) {
-                showStrategyEmptyState();
-                updateHowToStep(1);
-            } else {
-                hideStrategyEmptyState();
-                updateHowToStep(3);
-            }
-        });
-    }
-    
     // Advance how-to step when strategy is changed
     const stratSelectEl = document.getElementById("strat-backtest-select");
     if (stratSelectEl) {
@@ -1463,10 +1558,13 @@ function checkDataQuality(histData) {
     }
 }
 
-/** Load a stock by symbol chip click (empty state / recommended panel) */
+/** Load a stock by symbol chip click (empty state / recommended panel) — navigates to Dashboard view */
 function loadStockFromChip(symbol) {
     const searchInput = document.getElementById('symbol-search');
     if (searchInput) searchInput.value = symbol;
+    // Navigate to dashboard so user can see data loaded
+    const navDashboardBtn = document.getElementById('nav-dashboard-btn');
+    if (navDashboardBtn) navDashboardBtn.click();
     hideStrategyEmptyState();
     loadStockData(symbol, true);
 }
@@ -1507,4 +1605,48 @@ function showWeakBacktestNote(bt, symbol, strategy) {
         &bull; Try <strong>MRS</strong> for range-bound stocks (NABIL, NICA)<br>
         &bull; Try <strong>SAS</strong> via the Pairs Trading view for market-neutral alpha`
     );
+}
+
+function initNavigation() {
+    const navDashboardBtn = document.getElementById("nav-dashboard-btn");
+    const navPairsBtn = document.getElementById("nav-pairs-btn");
+    const navStratBtn = document.getElementById("nav-strategies-btn");
+    const navFinancialsBtn = document.getElementById("nav-financials-btn");
+    
+    const dashboardView = document.getElementById("dashboard-view");
+    const pairsView = document.getElementById("pairs-view");
+    const stratView = document.getElementById("strategies-view");
+    const financialsView = document.getElementById("financials-view");
+    
+    const navBtns = [navDashboardBtn, navPairsBtn, navStratBtn, navFinancialsBtn];
+    const views = [dashboardView, pairsView, stratView, financialsView];
+    
+    function showView(viewToShow, btnToActivate) {
+        views.forEach(v => { if (v) v.classList.add("hidden"); });
+        navBtns.forEach(b => { if (b) b.classList.remove("active"); });
+        if (viewToShow) viewToShow.classList.remove("hidden");
+        if (btnToActivate) btnToActivate.classList.add("active");
+    }
+    
+    if (navDashboardBtn) {
+        navDashboardBtn.addEventListener("click", () => showView(dashboardView, navDashboardBtn));
+    }
+    if (navPairsBtn) {
+        navPairsBtn.addEventListener("click", () => showView(pairsView, navPairsBtn));
+    }
+    if (navStratBtn) {
+        navStratBtn.addEventListener("click", () => {
+            showView(stratView, navStratBtn);
+            if (!strategyStockLoaded || !activeSymbol) {
+                showStrategyEmptyState();
+                updateHowToStep(1);
+            } else {
+                hideStrategyEmptyState();
+                updateHowToStep(3);
+            }
+        });
+    }
+    if (navFinancialsBtn) {
+        navFinancialsBtn.addEventListener("click", () => showView(financialsView, navFinancialsBtn));
+    }
 }

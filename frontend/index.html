@@ -181,6 +181,7 @@
                     <li><button class="quick-select-btn active" id="nav-dashboard-btn" style="flex-direction: row; align-items: center; gap: 10px;"><i class="fa-solid fa-chart-line"></i> Dashboard</button></li>
                     <li><button class="quick-select-btn" id="nav-pairs-btn" style="flex-direction: row; align-items: center; gap: 10px;"><i class="fa-solid fa-scale-balanced"></i> Pairs Trading (Arb)</button></li>
                     <li><button class="quick-select-btn" id="nav-strategies-btn" style="flex-direction: row; align-items: center; gap: 10px;"><i class="fa-solid fa-brain"></i> Strategy Desk</button></li>
+                    <li><button class="quick-select-btn" id="nav-financials-btn" style="flex-direction: row; align-items: center; gap: 10px;"><i class="fa-solid fa-file-invoice-dollar"></i> Financials</button></li>
                 </ul>
                 <span class="nav-title">Quick Select</span>
                 <ul class="quick-list">
@@ -216,6 +217,13 @@
                         <span id="stock-sector" class="sector-badge">Investment</span>
                         <span id="data-source-badge" class="source-badge">Source: cache</span>
                         <span id="data-confidence-badge" class="confidence-badge">Confidence: 90%</span>
+                    </div>
+                    <div class="header-profile-snippet" style="display: flex; gap: 15px; margin-top: 10px; font-size: 0.85em; color: var(--text-secondary);">
+                        <span><i class="fa-solid fa-user-tie"></i> <strong id="val-ceo">--</strong></span>
+                        <span><i class="fa-solid fa-location-dot"></i> <strong id="val-location">--</strong></span>
+                        <span><i class="fa-solid fa-envelope"></i> <strong id="val-email">--</strong></span>
+                        <span><i class="fa-solid fa-phone"></i> <strong id="val-contact">--</strong></span>
+                        <a id="val-website" href="#" target="_blank" style="color: var(--accent); text-decoration: none;"><i class="fa-solid fa-globe"></i> Website</a>
                     </div>
                 </div>
                 <div class="header-right">
@@ -359,44 +367,7 @@
             <!-- Bottom Row: Company Info & Holdings -->
             <div class="details-row">
                 <!-- Profile Section -->
-                <div class="card glass profile-card">
-                    <h2>Company Profile</h2>
-                    <div class="profile-grid">
-                        <div class="profile-item">
-                            <i class="fa-solid fa-user-tie"></i>
-                            <div>
-                                <span>CEO</span>
-                                <strong id="val-ceo">--</strong>
-                            </div>
-                        </div>
-                        <div class="profile-item">
-                            <i class="fa-solid fa-location-dot"></i>
-                            <div>
-                                <span>Head Office</span>
-                                <strong id="val-location">--</strong>
-                            </div>
-                        </div>
-                        <div class="profile-item">
-                            <i class="fa-solid fa-phone"></i>
-                            <div>
-                                <span>Contact</span>
-                                <strong id="val-contact">--</strong>
-                            </div>
-                        </div>
-                        <div class="profile-item">
-                            <i class="fa-solid fa-envelope"></i>
-                            <div>
-                                <span>Email</span>
-                                <strong id="val-email">--</strong>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="profile-footer">
-                        <a id="val-website" href="#" target="_blank" class="btn btn-outline">
-                            <i class="fa-solid fa-globe"></i> Visit Website
-                        </a>
-                    </div>
-                </div>
+                <!-- Profile Section Moved to Header -->
 
                 <!-- Quantitative Signals Card -->
                 <div class="card glass signals-card" style="display: flex; flex-direction: column; justify-content: space-between;">
@@ -552,6 +523,10 @@
                     <!-- Custom Pair Analysis Input Card -->
                     <div class="card glass flex-1" style="min-width: 320px; display: flex; flex-direction: column;">
                         <h2 style="font-size: 20px; font-weight: 700; margin-bottom: 16px;"><i class="fa-solid fa-sliders"></i> Manual Pair Analyzer</h2>
+                        <div class="warning-alert" style="background: rgba(244, 63, 94, 0.1); border-left: 4px solid var(--color-down); padding: 12px; border-radius: 4px; margin-bottom: 16px;">
+                            <strong style="color: var(--color-down);"><i class="fa-solid fa-triangle-exclamation"></i> NEPSE Constraint Warning:</strong>
+                            <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">NEPSE strictly prohibits short selling. All "Short" signals and Backtest results here are purely theoretical indicators of relative overvaluation and cannot be executed as a true market-neutral arbitrage.</p>
+                        </div>
                         <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
                             <div style="display: flex; gap: 10px;">
                                 <input type="text" id="pair-symbol-1" placeholder="Asset Y (e.g. NIFRA)" style="width: 50%; padding: 10px; border-radius: 12px; background: rgba(255,255,255,0.02); border: 1px solid var(--border-color); color: var(--text-primary); outline: none; text-transform: uppercase;">
@@ -841,6 +816,143 @@
                     </div>
                 </details>
 
+            </div>
+
+            <!-- Financial Depth View (Option A) -->
+            <div id="financials-view" class="hidden">
+                <!-- Stock Context Header for Financials -->
+                <div class="fin-stock-header">
+                    <div class="fin-header-left">
+                        <div class="fin-symbol-badge" id="fin-symbol-badge">--</div>
+                        <div class="fin-stock-info">
+                            <h1 class="fin-stock-name" id="fin-stock-name">Select a stock to view financials</h1>
+                            <div class="fin-stock-meta">
+                                <span class="sector-badge" id="fin-sector-badge">--</span>
+                                <span class="fin-price" id="fin-price">NPR --</span>
+                                <span class="change-badge" id="fin-change-badge"><i class="fa-solid fa-caret-up"></i> --%</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="fin-header-right">
+                        <div class="fin-range-box">
+                            <span class="fin-range-label">52W Range</span>
+                            <div class="fin-range-vals">
+                                <span id="fin-52w-low" class="fin-range-lo">--</span>
+                                <div class="fin-range-bar-wrap"><div class="fin-range-bar-fill" id="fin-range-bar-fill" style="left:50%"></div></div>
+                                <span id="fin-52w-high" class="fin-range-hi">--</span>
+                            </div>
+                        </div>
+                        <div class="fin-range-box">
+                            <span class="fin-range-label">Volume</span>
+                            <span class="fin-range-val" id="fin-volume">--</span>
+                        </div>
+                        <div class="fin-range-box">
+                            <span class="fin-range-label">Market Cap</span>
+                            <span class="fin-range-val" id="fin-mktcap">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="strat-page-header" style="margin-top: 0; padding-top: 0;">
+                    <div>
+                        <h1 class="strat-page-title"><i class="fa-solid fa-file-invoice-dollar"></i> Financial Depth</h1>
+                        <span class="strat-page-sub">Historical TTM Statements &amp; Performance Ratios</span>
+                    </div>
+                </div>
+                
+                <div class="financials-bento-grid">
+                    <!-- Dividend Cards -->
+                    <div class="card glass kpi-card highlight">
+                        <div class="kpi-icon-wrapper green"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+                        <div class="kpi-info">
+                            <h3>Dividend Yield</h3>
+                            <span class="kpi-value" id="fin-div-yield">--</span>
+                            <span class="kpi-subtitle">Total annual dividends / LTP</span>
+                        </div>
+                    </div>
+                    <div class="card glass kpi-card highlight">
+                        <div class="kpi-icon-wrapper blue"><i class="fa-solid fa-percent"></i></div>
+                        <div class="kpi-info">
+                            <h3>Payout Ratio</h3>
+                            <span class="kpi-value" id="fin-payout-ratio">--</span>
+                            <span class="kpi-subtitle">Dividends / Net profit</span>
+                        </div>
+                    </div>
+                    <div class="card glass kpi-card">
+                        <div class="kpi-icon-wrapper purple"><i class="fa-solid fa-calculator"></i></div>
+                        <div class="kpi-info">
+                            <h3>P/E Ratio</h3>
+                            <span class="kpi-value" id="fin-pe">--</span>
+                            <span class="kpi-subtitle" id="fin-pe-sub">Price / Earnings</span>
+                        </div>
+                    </div>
+                    <div class="card glass kpi-card">
+                        <div class="kpi-icon-wrapper" style="background: rgba(245,158,11,0.1); color: var(--accent);"><i class="fa-solid fa-book"></i></div>
+                        <div class="kpi-info">
+                            <h3>P/B Ratio</h3>
+                            <span class="kpi-value" id="fin-pb">--</span>
+                            <span class="kpi-subtitle" id="fin-pb-sub">Price / Book Value</span>
+                        </div>
+                    </div>
+                    
+                    <!-- TTM Income Statements & Balance Sheets Table -->
+                    <div class="card glass financials-table-card span-col-2">
+                        <div class="card-header">
+                            <div>
+                                <h2>Historical Income Statement (TTM) &amp; BVPS</h2>
+                                <p class="card-subtitle">Trailing 12-month figures by fiscal quarter</p>
+                            </div>
+                            <span class="badge">Per Share (NPR)</span>
+                        </div>
+                        <div class="table-container">
+                            <table class="financials-table">
+                                <thead>
+                                    <tr>
+                                        <th>Period</th>
+                                        <th>Quarter</th>
+                                        <th>Revenue TTM</th>
+                                        <th>Rev YoY</th>
+                                        <th>Net Profit TTM</th>
+                                        <th>EPS TTM</th>
+                                        <th>BVPS</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="financials-stmt-tbody">
+                                    <!-- Dynamically populated -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Financial Performance Ratios Table -->
+                    <div class="card glass financials-table-card span-col-2">
+                        <div class="card-header">
+                            <div>
+                                <h2>Financial Performance Ratios</h2>
+                                <p class="card-subtitle">Return metrics computed on trailing 12-month basis</p>
+                            </div>
+                            <span class="badge">Annualized</span>
+                        </div>
+                        <div class="table-container">
+                            <table class="financials-table">
+                                <thead>
+                                    <tr>
+                                        <th>Period</th>
+                                        <th>Quarter</th>
+                                        <th>ROE (TTM)</th>
+                                        <th>ROA (TTM)</th>
+                                        <th>Net Margin (TTM)</th>
+                                        <th>Asset Turnover</th>
+                                        <th>Profit YoY</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="financials-ratios-tbody">
+                                    <!-- Dynamically populated -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
             </div>
         </main>
     </div>

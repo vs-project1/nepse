@@ -85,6 +85,20 @@ def test_api_stock_details():
     assert data["confidence"] in [1.0, 0.9, 0.5]
     assert "timestamp" in data
     
+    # Financial history check (Option A logic)
+    assert "financial_history" in data
+    assert isinstance(data["financial_history"], list)
+    assert len(data["financial_history"]) == 1
+    q_hist = data["financial_history"][0]
+    assert q_hist["fiscal_year"] == "82/83"
+    assert q_hist["quarter"] == 3
+    assert q_hist["netprofitqtrly_yoy_growth"] == 0.08
+    assert q_hist["financial_date"] == "2026-03-31"
+    
+    # Dividend yield and Payout ratio check
+    assert "dividend_yield" in data
+    assert "payout_ratio" in data
+    
     # Check history endpoint structure
     history_resp = client.get("/api/stock/NIFRA/history")
     assert history_resp.status_code == 200
@@ -121,4 +135,38 @@ def test_api_simulate():
     assert "change" in data
     assert "change_pct" in data
     assert "volatility" in data
+
+
+def test_structure_quarterly_financials():
+    from backend.main import structure_quarterly_financials
+    growths = [
+        {"particulars": "revenue_ttm", "value": 1000.0, "financial_date": "2026-03-31", "fiscal_year": "82/83", "quarter": 3},
+        {"particulars": "net_profit_ttm", "value": 150.0, "financial_date": "2026-03-31", "fiscal_year": "82/83", "quarter": 3},
+        # Different quarter
+        {"particulars": "revenue_ttm", "value": 800.0, "financial_date": "2025-12-31", "fiscal_year": "82/83", "quarter": 2},
+        # Different fiscal year
+        {"particulars": "eps_ttm", "value": 10.0, "financial_date": "2025-09-30", "fiscal_year": "81/82", "quarter": 1},
+    ]
+    
+    result = structure_quarterly_financials(growths)
+    
+    # Check that sorting is chronological:
+    # 1st: 81/82 Q1
+    # 2nd: 82/83 Q2
+    # 3rd: 82/83 Q3
+    assert len(result) == 3
+    
+    assert result[0]["fiscal_year"] == "81/82"
+    assert result[0]["quarter"] == 1
+    assert result[0]["eps_ttm"] == 10.0
+    assert result[0]["revenue_ttm"] is None
+    
+    assert result[1]["fiscal_year"] == "82/83"
+    assert result[1]["quarter"] == 2
+    assert result[1]["revenue_ttm"] == 800.0
+    
+    assert result[2]["fiscal_year"] == "82/83"
+    assert result[2]["quarter"] == 3
+    assert result[2]["revenue_ttm"] == 1000.0
+    assert result[2]["net_profit_ttm"] == 150.0
 

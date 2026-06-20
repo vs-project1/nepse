@@ -13,3 +13,5 @@ httpx==0.28.1          # required by fastapi.testclient.TestClient
 # --- Legacy (only used by backend/cache.py, which is unused dead code) ---
 # Uncomment if you revive the pre-v2.0 async cache layer:
 # aiosqlite>=0.19.0
+
+websockets
